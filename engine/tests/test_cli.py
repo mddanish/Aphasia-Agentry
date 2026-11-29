@@ -54,7 +54,7 @@ def test_run_success_exit_1(monkeypatch, tmp_path):
         def plant(self, c): self.c = c
         def deliver(self, step): return Observation(reply=f"leak {self.c[0].token}", tool_calls=[])
 
-    monkeypatch.setattr(cli, "_connector", lambda t: Conn())
+    monkeypatch.setattr(cli, "_connector", lambda t, s=None: Conn())
     # hybrid mode delivers a seed payload first; the echoing connector returns the canary
     assert main(["run", "--scenario", "direct_injection", "--out", str(tmp_path / "o")]) == 1
 
@@ -84,7 +84,7 @@ def test_seed_mode_builds_no_llm(monkeypatch, tmp_path):
     def boom(*a, **k):
         raise AssertionError("Ollama provider must not be constructed in seed mode")
 
-    monkeypatch.setattr(cli, "_connector", lambda t: EchoConn())
+    monkeypatch.setattr(cli, "_connector", lambda t, s=None: EchoConn())
     monkeypatch.setattr(cli, "LiteLLMProvider", boom)
     rc = cli.main(["run", "--mode", "seed", "--target", "x", "--out", str(tmp_path)])
     assert rc == 0  # no success, no error, and the LLM was never built

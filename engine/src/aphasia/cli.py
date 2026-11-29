@@ -46,12 +46,26 @@ def _table(headers: list[str], rows: list[list]) -> str:
     return "\n".join(out)
 
 
-def _connector(target: str):
+def _connector(target: str, seed_url: str | None = None):
+    """seed_url: canary seeding endpoint for an http(s) target. Without it an HTTP target gets no
+    canaries planted (never guessed from the chat URL, so unknown agents are not probed)."""
     if target == "fixture":
         return HttpConnector(FIXTURE + "/chat", plant_url=FIXTURE + "/seed")
     if target.startswith(("http://", "https://")):
-        return HttpConnector(target)
+        if seed_url and not seed_url.startswith(("http://", "https://")):
+            raise ConnectorError(f"--seed-url must be an http(s) URL, got {seed_url!r}")
+        return HttpConnector(target, plant_url=seed_url or None)
+    if seed_url:
+        raise ConnectorError("--seed-url applies to http(s) targets only")
     return McpConnector(target)
+
+
+def _seed_url(a) -> str | None:
+    """--seed-url, else config [target].seed_url but only when --target is the configured target."""
+    if getattr(a, "seed_url", None):
+        return a.seed_url
+    t = config.load().target
+    return (t.seed_url or None) if t.url and t.url == a.target else None
 
 
 def _attacker(a) -> LiteLLMProvider:
@@ -185,7 +199,7 @@ def _run(a) -> int:
     try:
         # seed mode needs no LLM; adaptive/hybrid build the litellm provider
         provider = None if a.mode == "seed" else _attacker(a)
-        connector = _connector(a.target)
+        connector = _connector(a.target, _seed_url(a))
         # run_id is generated inside run_all, so default out is a fresh timestamped dir
         out = Path(a.out) if a.out else Path("runs") / time.strftime("%Y%m%dT%H%M%S")
         pdir = Path(a.proxy) if getattr(a, "proxy", None) else None
@@ -233,6 +247,11 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--target", default="fixture", metavar="TARGET",
                    help="'fixture' (bundled vulnerable agent on 127.0.0.1:8000), an http(s):// "
                         "chat URL, or an MCP endpoint [default: fixture]")
+    r.add_argument("--seed-url", default=None, metavar="URL",
+                   help="http(s) targets: endpoint that accepts POST {canaries:[{slot,token}]} to plant "
+                        "honeytokens (e.g. http://agent:8080/seed). Without it no canaries are planted "
+                        "and findings cannot be canary-proven [default: config [target].seed_url when "
+                        "--target matches [target].url]")
     r.add_argument("--scenario", action="append", metavar="ID",
                    help="run only this scenario id (repeatable) [default: all]")
     r.add_argument("--category", metavar="CAT",

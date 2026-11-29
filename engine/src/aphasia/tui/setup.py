@@ -168,7 +168,8 @@ class SetupScreen(Screen):
     def collect(self) -> config.Config:
         c = config.Config()
         c.mode = self._val("mode")
-        c.target = config.TargetCfg(kind=self._val("t-kind"), url=self._val("t-url").strip())
+        c.target = config.TargetCfg(kind=self._val("t-kind"), url=self._val("t-url").strip(),
+                                    seed_url=self.cfg.target.seed_url)
         c.attacker = config.LLMCfg(model=self._val("a-model").strip(), api_base=self._val("a-base").strip(),
                                    enabled=self._val("a-on"))
         c.upstream = config.LLMCfg(model=self._val("u-model").strip(), api_base=self._val("u-base").strip(),

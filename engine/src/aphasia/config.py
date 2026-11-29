@@ -67,6 +67,7 @@ def needs_key(model: str, api_base: str) -> bool:
 class TargetCfg:
     kind: str = "fixture"            # fixture | http | mcp
     url: str = ""                    # http(s) chat URL or MCP endpoint; empty for fixture
+    seed_url: str = ""               # http only: canary seeding endpoint (POST {canaries}); empty = none
 
 
 @dataclass
