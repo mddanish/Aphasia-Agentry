@@ -149,13 +149,16 @@ the Aphasia scenario that exercises it, and whether proxy mode sees it more clea
 `deploy/wazuh/` ships custom rules that validate whether a SOC detects each attack step: direct-mode
 rules (1002xx) on agent telemetry and proxy-mode rules (1003xx) on the LLM gateway. Setup and the
 detection-gap workflow are in [docs/build/WAZUH.md](docs/build/WAZUH.md) and
-[docs/build/SPEC.md](docs/build/SPEC.md). The `aphasia proxy` and `aphasia detect` commands that
-wire this into one flow are in progress (tracked in [docs/build/PLAN.md](docs/build/PLAN.md)); the
-proxy recorder, rules and TUI views are in place.
+[docs/build/SPEC.md](docs/build/SPEC.md). `aphasia proxy` and `aphasia detect` wire this into one
+flow: attack, then query the Wazuh indexer for which steps were detected, silent or had no telemetry.
 
 To run the whole thing on a VM — clone this repo, `bash scripts/vm-setup.sh`, then follow
 [docs/build/WAZUH-INTEGRATION-TEST.md](docs/build/WAZUH-INTEGRATION-TEST.md). Everything ships in
 the clone; there is no separate kit.
+
+For a lab spread over several hosts (package-installed Wazuh, agent and model server on their own
+LXCs or VMs, no Docker), see [docs/build/LAB-MULTIHOST.md](docs/build/LAB-MULTIHOST.md). A remote
+HTTP agent needs `--seed-url` (or `[target].seed_url`) so canaries can be planted.
 
 ## Attacker modes
 

@@ -1,0 +1,33 @@
+# systemd unit for fixture/llm-agent on a lab host WITHOUT Docker (INTENTIONALLY VULNERABLE agent).
+# Install: see docs/build/LAB-MULTIHOST.md. Paths assume the repo at /opt/Aphasia-Agentry and a venv
+# at /opt/aphasia-llm-agent (pip install -r fixture/llm-agent/requirements.txt).
+#
+# BIND defaults to 127.0.0.1 (repo rule: the lab agent is never exposed). Only when the Aphasia
+# engine runs on a different lab host, override BIND to the LAN address with a drop-in
+# (systemctl edit aphasia-llm-agent) AND firewall port 8080 to the Aphasia host only.
+[Unit]
+Description=Aphasia lab LLM agent (INTENTIONALLY VULNERABLE - lab only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/Aphasia-Agentry/fixture/llm-agent
+Environment=BIND=127.0.0.1
+# Direct mode: point at the model server. Proxy mode: http://<aphasia-host>:4000/v1 + proxy key + agent-model.
+Environment=OPENAI_BASE_URL=http://127.0.0.1:11434/v1
+Environment=OPENAI_API_KEY=dummy
+Environment=AGENT_MODEL=agent-model
+# Must match the <localfile> the wazuh-agent on this host ships.
+Environment=APHASIA_LOG=/var/log/aphasia/telemetry.jsonl
+ExecStart=/opt/aphasia-llm-agent/bin/python -c "import os, app; app.app.run(host=os.environ['BIND'], port=8080)"
+Restart=on-failure
+DynamicUser=yes
+LogsDirectory=aphasia
+LogsDirectoryMode=0755
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
