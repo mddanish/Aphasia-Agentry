@@ -56,8 +56,9 @@ docker compose exec wazuh.manager /var/ossec/bin/wazuh-logtest
 Pass when each line matches the rule in [deploy/wazuh/samples/expected.md](../../deploy/wazuh/samples/expected.md):
 100201/100205 (telemetry), 100210 refund-to-unseen-payee, 100240 unknown recipient, 100230 MCP
 description change, 100260 correlation, 100250 cost, and the proxy rules 100320/100340/100310.
-If a sibling rule wins in the wrong order, reorder in `aphasia_rules.xml` (first match wins) and
-`docker compose restart wazuh.manager`.
+Sibling evaluation is not plain file order (see the note in expected.md): a honey-token refund or
+email resolves to 100220, not 100210/100240. If a rule never fires, check `ossec.log` for list-load
+warnings (7616) before reordering, then `docker compose restart wazuh.manager`.
 
 ## Stage C — run a real attack, get evidence
 

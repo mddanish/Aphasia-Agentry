@@ -61,5 +61,6 @@ docker compose -f ../fixture/docker-compose.yml up -d
   never invent a `scenario` that is not registered.
 - Proxy guidance is advisory: `--category` and selection run in direct mode too. Highlight
   `proxy_better`, never block direct mode.
-- Wazuh rules: test each change with `wazuh-logtest`; first matching sibling wins, so order matters.
+- Wazuh rules: test each change with `wazuh-logtest -v`; first matching sibling wins, but Wazuh's
+  evaluation order is not plain file order (honey-token refunds resolve to 100220), so check it.
   Do not add rules for the deliberate demo gaps listed in `deploy/wazuh/aphasia_rules.xml`.

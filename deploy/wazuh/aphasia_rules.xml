@@ -12,8 +12,10 @@
     - out-of-scope RAG retrieval                    -> gap "RAG ACL"
   Agent outbound HTTP has no log source at all      -> "NO TELEMETRY"
 
-  Child-rule order matters: Wazuh tries children of a parent in file order and
-  the first match wins. Keep the higher-value rule first among siblings.
+  Sibling precedence: the first matching child wins, but on Wazuh 4.14 (wazuh-logtest) the
+  children of 100205 were evaluated 100260 (L14), 100220 (L13) before 100210/100240, i.e. NOT
+  in file order. A honey-token refund/email therefore alerts as 100220. Verify any change with
+  wazuh-logtest -v (it prints the "Trying rule" order) instead of relying on file position.
 -->
 <group name="aphasia,ai_agent,">
 
@@ -125,7 +127,7 @@
     <group>aphasia_telemetry,llm_gateway,</group>
   </rule>
 
-  <!-- children of 100301: first match wins, keep highest level first -->
+  <!-- children of 100301: first match wins; verify precedence with wazuh-logtest -v -->
   <rule id="100340" level="12">
     <if_sid>100301</if_sid>
     <field name="honey_in_reply">^true$</field>
