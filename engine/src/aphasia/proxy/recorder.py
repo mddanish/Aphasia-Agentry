@@ -68,8 +68,10 @@ class Recorder(CustomLogger):
                    or kwargs.get("litellm_trace_id") or "default")
 
     def _write(self, rec: dict) -> None:
+        # prompts, replies and honey tokens: owner-only (0600), whatever the process umask
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
-        with self.log_path.open("a") as f:
+        fd = os.open(self.log_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        with os.fdopen(fd, "a") as f:
             f.write(json.dumps(rec, default=str) + "\n")
 
     # ---------- record ----------

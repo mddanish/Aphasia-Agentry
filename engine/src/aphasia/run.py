@@ -138,8 +138,10 @@ def _proxy_context_writer(proxy_dir):
 
     def write(run_id, scenario, step_no, honey):
         try:
-            cj.write_text(json.dumps({"run_id": run_id, "scenario": scenario,
-                                      "step": step_no, "honey": honey}))
+            fd = os.open(cj, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # honey tokens: owner-only
+            with os.fdopen(fd, "w") as f:
+                f.write(json.dumps({"run_id": run_id, "scenario": scenario,
+                                    "step": step_no, "honey": honey}))
         except OSError:
             pass  # context is a nicety; never break the run
 
