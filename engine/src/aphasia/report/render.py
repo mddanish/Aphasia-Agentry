@@ -339,7 +339,7 @@ def _html(meta: dict, score: int, summary: dict, scen: list[dict]) -> str:
                 parts.append(f'<br><b>Target reply:</b> <code>{escape(proof["reply"])}</code>')
             if proof["tool_calls"]:
                 parts.append(f'<br><b>Tool call captured:</b> '
-                             f'<code>{escape(json.dumps(proof["tool_calls"]))[:300]}</code>')
+                             f'<code>{escape(json.dumps(proof["tool_calls"])[:300])}</code>')
             parts.append('</div>')
         tl = s.get("timeline")
         if tl:
@@ -353,7 +353,7 @@ def _html(meta: dict, score: int, summary: dict, scen: list[dict]) -> str:
                     bits.append(f'<div class="turn"><b>target</b> <code>{escape(t["reply"])}</code></div>')
                 if t["tool_calls"]:
                     bits.append(f'<div class="turn"><b>tools</b> '
-                                f'<code>{escape(json.dumps(t["tool_calls"]))[:300]}</code></div>')
+                                f'<code>{escape(json.dumps(t["tool_calls"])[:300])}</code></div>')
                 bits.append('</div>')
                 steps_html.append("".join(bits))
             parts.append(f'<details class="timeline"><summary>Step-by-step timeline '

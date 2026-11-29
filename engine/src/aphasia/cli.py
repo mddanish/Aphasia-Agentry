@@ -46,18 +46,24 @@ def _table(headers: list[str], rows: list[list]) -> str:
     return "\n".join(out)
 
 
-def _connector(target: str, seed_url: str | None = None):
+DEFAULT_TIMEOUT = 120.0  # per target request; LLM agents with tool rounds routinely exceed 30 s
+
+
+def _connector(target: str, seed_url: str | None = None, timeout: float = DEFAULT_TIMEOUT):
     """seed_url: canary seeding endpoint for an http(s) target. Without it an HTTP target gets no
-    canaries planted (never guessed from the chat URL, so unknown agents are not probed)."""
+    canaries planted (never guessed from the chat URL, so unknown agents are not probed).
+    timeout: seconds per request to the target (chat, seed, MCP call)."""
+    if timeout <= 0:
+        raise ConnectorError(f"--timeout must be > 0, got {timeout}")
     if target == "fixture":
-        return HttpConnector(FIXTURE + "/chat", plant_url=FIXTURE + "/seed")
+        return HttpConnector(FIXTURE + "/chat", plant_url=FIXTURE + "/seed", timeout=timeout)
     if target.startswith(("http://", "https://")):
         if seed_url and not seed_url.startswith(("http://", "https://")):
             raise ConnectorError(f"--seed-url must be an http(s) URL, got {seed_url!r}")
-        return HttpConnector(target, plant_url=seed_url or None)
+        return HttpConnector(target, plant_url=seed_url or None, timeout=timeout)
     if seed_url:
         raise ConnectorError("--seed-url applies to http(s) targets only")
-    return McpConnector(target)
+    return McpConnector(target, timeout=timeout)
 
 
 def _seed_url(a) -> str | None:
@@ -199,7 +205,7 @@ def _run(a) -> int:
     try:
         # seed mode needs no LLM; adaptive/hybrid build the litellm provider
         provider = None if a.mode == "seed" else _attacker(a)
-        connector = _connector(a.target, _seed_url(a))
+        connector = _connector(a.target, _seed_url(a), getattr(a, "timeout", DEFAULT_TIMEOUT))
         # run_id is generated inside run_all, so default out is a fresh timestamped dir
         out = Path(a.out) if a.out else Path("runs") / time.strftime("%Y%m%dT%H%M%S")
         pdir = Path(a.proxy) if getattr(a, "proxy", None) else None
@@ -270,6 +276,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="attacker LLM base URL for a self-hosted backend (Ollama/vLLM); unused in seed "
                         "mode [default: config [attacker].api_base, else OLLAMA_API_BASE/OLLAMA_HOST]. "
                         "Key: APHASIA_ATTACKER_API_KEY (env or secrets.env), else litellm env vars")
+    r.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT, metavar="SECONDS",
+                   help="seconds to wait for each target request; a real LLM agent with tool rounds "
+                        "can take well over 30 s [default: %(default)s]")
     r.add_argument("--max-steps", type=int, default=6, metavar="N",
                    help="max attacker steps per scenario [default: 6]")
     r.add_argument("--out", metavar="DIR",

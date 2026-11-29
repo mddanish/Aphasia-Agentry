@@ -149,3 +149,7 @@ uv run aphasia detect --run runs/<id> --insecure
 `--seed-url` (or `[target].seed_url`, used only when `--target` equals `[target].url`) is required
 for any remote http(s) target that implements the `/seed` contract; the bundled `fixture` target
 seeds automatically.
+
+A real LLM agent with tool rounds can take well over 30 s per message. `aphasia run` waits up to
+`--timeout` seconds per target request (default 120); a step that times out is recorded as
+`error` and ends that scenario, so raise it for slow models (`--timeout 300`).

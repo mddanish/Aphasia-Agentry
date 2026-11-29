@@ -1,6 +1,7 @@
 name: release
-# On a published GitHub Release: build the wheel + sdist, attach them to the release,
-# and publish to PyPI via Trusted Publishing (OIDC — no token stored in GitHub).
+# On a published GitHub Release: run the offline test suites, check the tag matches the package
+# version, build the wheel + sdist, attach them to the release, and publish to PyPI via Trusted
+# Publishing (OIDC — no token stored in GitHub).
 # Register the trusted publisher on PyPI first (Project -> Publishing):
 #   Owner: mddanish   Repository: Aphasia-Agentry
 #   Workflow: publish.yml   Environment: pypi
@@ -8,7 +9,21 @@ on:
   release:
     types: [published]
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12
+      - run: cd engine && uv run --python 3.12 pytest -m "not live"
+      - run: uv run --python 3.12 --with-editable ./engine --with flask --with "mcp>=2" --with pytest python -m pytest fixture/tests
+      - name: tag matches package version
+        run: |
+          v=$(grep -m1 '^version' engine/pyproject.toml | cut -d'"' -f2)
+          [ "${GITHUB_REF_NAME#v}" = "$v" ] || { echo "tag $GITHUB_REF_NAME != version $v"; exit 1; }
+
   release:
+    needs: test
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

@@ -18,6 +18,14 @@ from aphasia import config as cfg
 RECORDER_CALLBACK = "aphasia_recorder.recorder"
 
 
+def _private_write(p: Path, text: str) -> None:
+    """Write a proxy-dir file owner-only (0600): the dir holds prompts, honey tokens and the key env."""
+    fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    os.chmod(p, 0o600)
+
+
 def _write_config(d: Path, c: cfg.Config) -> Path:
     """Generate config.yaml from the stored [upstream]/[proxy] settings. Secrets are env refs only."""
     lp = [f'      model: {c.upstream.model}']
@@ -35,13 +43,13 @@ def _write_config(d: Path, c: cfg.Config) -> Path:
         "general_settings:\n"
         "  master_key: os.environ/APHASIA_PROXY_KEY\n")
     p = d / "config.yaml"
-    p.write_text(body)
+    _private_write(p, body)
     return p
 
 
 def _copy_recorder(d: Path) -> None:
     src = resources.files("aphasia.proxy").joinpath("recorder.py").read_text()
-    (d / "aphasia_recorder.py").write_text(src)
+    _private_write(d / "aphasia_recorder.py", src)
 
 
 def _clean_env(d: Path, proxy_key: str, upstream_key: str, full: bool) -> dict:
@@ -113,15 +121,19 @@ def start(c: cfg.Config, *, provider_model: str = "", api_base: str = "", alias:
 
     d = Path(c.proxy.dir)
     d.mkdir(parents=True, exist_ok=True)
+    os.chmod(d, 0o700)
+    log = d / "proxy.jsonl"
+    if log.exists():
+        os.chmod(log, 0o600)   # tighten a log created earlier with the default umask
     proxy_key = _ensure_proxy_key(c)
     upstream_key = c.secret(cfg.UPSTREAM_KEY) or "dummy"  # local models need no real key
     cfg_path = _write_config(d, c)
     _copy_recorder(d)
     env = _clean_env(d, proxy_key, upstream_key, c.proxy.full_text)
 
-    logf = (d / "proxy.out").open("w")
+    logf = os.fdopen(os.open(d / "proxy.out", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w")
     proc = spawn(_uvx_cmd(cfg_path, host, port), env=env, stdout=logf, stderr=subprocess.STDOUT)
-    (d / "proxy.pid").write_text(str(proc.pid))
+    _private_write(d / "proxy.pid", str(proc.pid))
 
     # Always probe the loopback: a GET to 0.0.0.0 fails as a client even when the proxy is healthy.
     local_base = f"http://127.0.0.1:{port}"
